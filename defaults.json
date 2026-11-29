@@ -1,17 +1,18 @@
 {
- "ver": "2026-11-28T07:37:19.221Z",
- "theme": "lavender",
- "board": {
-  "v": "nb10",
-  "c": "#d9c69a",
-  "a": false,
-  "b": 100
- },
- "grid": {
-  "w": 0,
-  "o": 100,
-  "a": false,
-  "c": "#e3b94a"
- },
- "pieceSet": "แกะสลักลายไทย"
+  "ver": "thai-metal-tray-20261129-v4",
+  "theme": "thaigold",
+  "board": {
+    "v": "thaimetaltray",
+    "c": "#79502d",
+    "a": false,
+    "b": 100
+  },
+  "grid": {
+    "w": 0,
+    "o": 100,
+    "a": false,
+    "c": "#d4af37"
+  },
+  "pieceSet": "เงิน–ทองลายไทย",
+  "tnt": false
 }
