@@ -753,7 +753,7 @@ html body #bw #qb #qLine button{width:auto;min-width:0;height:auto;min-height:30
 <input type="file" id="ef" accept=".js" hidden>
 <button id="lf">โหลดเอนจินจากไฟล์ (.js / Web Worker)</button>
 <input type="text" id="ws" value="ws://127.0.0.1:8080" placeholder="ws://127.0.0.1:8080" aria-label="ที่อยู่ WebSocket">
-<button id="cw">เชื่อมต่อเอนจินผ่าน WebSocket</button>
+<button id="cw">เชื่อมต่อเอนจิน UCI ภายนอก (WebSocket)</button><p class="muted">รองรับเอนจินหมากรุกไทยจากผู้พัฒนารายอื่น: เปิด Start_UCI_Game.bat บน Windows เลือก EXE ที่เชื่อถือได้ แล้วเปิดเกมจาก localhost; ชื่อเอนจินอ่านจากคำสั่ง UCI โดยตรง</p>
 <button id="etest" type="button">ทดสอบการเชื่อมต่อ</button>
 <div id="es" aria-live="polite"></div>
 <p><b>แนะนำ:</b> ดาวน์โหลด Fairy-Stockfish รุ่น <i>makruk</i> ซึ่งมี NNUE สำหรับหมากรุกไทย แล้วเชื่อมต่อผ่าน WebSocket bridge หรือใช้รุ่น WebAssembly/Web Worker ที่รองรับ UCI ในเบราว์เซอร์ เอนจินจะได้รับ <code>UCI_Variant = makruk</code> พร้อมค่าหน่วยความจำและเธรด (ถ้าเอนจินรองรับตัวเลือกนั้น)</p>
@@ -2744,7 +2744,7 @@ function uci(send,hook){
   };
 }
 function addEng(u,name){const k='x'+(++ecnt);eng[k]=u;const o=document.createElement('option');o.value=k;const nm0=(u.name||'').replace(/\s*\[[^\]]*\]/g,'').replace(/\s+LB$/,'').trim();o.textContent=(nm0?nm0+' ('+name+')':name);$('en').appendChild(o);$('en').value=k;$('es').textContent='เชื่อมต่อแล้ว: '+o.textContent;render()}
-const efail=x=>{$('es').textContent='เชื่อมต่อ/โหลดเอนจินไม่สำเร็จ: '+(x&&x.message?x.message:'ไม่ทราบสาเหตุ')+'. ตรวจว่ามี fairy-stockfish.exe อยู่ในโฟลเดอร์เดียวกับ bridge และใช้ start_all.bat หากเปิดจาก file:// แล้วยังเชื่อมต่อไม่ได้'};
+const efail=x=>{$('es').textContent='เชื่อมต่อ/โหลดเอนจินไม่สำเร็จ: '+(x&&x.message?x.message:'ไม่ทราบสาเหตุ')+'. ตรวจว่าเปิด Start_UCI_Game.bat และเลือกไฟล์เอนจิน UCI แล้ว หากเปิดจาก file:// ให้เปิดผ่าน localhost แทน'};
 $('en').onchange=render;
 ['ev','eh','eth'].forEach(id=>$(id).addEventListener('change',async()=>{
   const e=eng[$('en').value];if(!e||!e.reconfigure)return;
@@ -16597,8 +16597,19 @@ olRoomAct=async function(i,a){
   }
   const hosting=a==='w'||a==='host-b',hostSide=a==='host-b'?'b':'w',requested=a==='join-w'?'w':a==='join-b'?'b':null;
   const tc=$('olTc')?+$('olTc').value:(+$('ct').value||0),ti=$('olTi')?+$('olTi').value:0;
+  const advertised=(OL.lobby||{})['r'+i];
+  const wantsAuto=olAutoBotIs(advertised,i)&&advertised.status==='waiting'&&(a==='b'||requested);
+  if(wantsAuto){
+    olSt('🤖 กำลังเตรียมเรียวเมืองทอง NNUE บนเครื่องนี้…');
+    try{await olNNReady()}catch(e){olSt(olNNError(e));return}
+    if(!OL.me||OL.me.key!==me.k||OL.room&&!OL.spect){olSt('สถานะผู้เล่นเปลี่ยนแล้ว กรุณาเลือกห้องใหม่');return}
+  }
   await ref.transaction(cur=>{
     cur=cur||{status:'empty'};
+    if(wantsAuto){if(!olAutoBotIs(cur,i)||cur.status!=='waiting'||cur.at!==advertised.at)return;
+      joinedFrom=cur;return olAutoBotJoin(cur,i,me,a,olPresenceNow(),'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));}
+    // Do not accidentally start a reserved AI game without NNUE preflight.
+    if(olAutoBotIs(cur,i)&&cur.status==='waiting'&&(a==='b'||requested))return;
     if(hosting&&((cur.status||'empty')==='empty'||olStale(cur)))return Object.assign({status:'waiting',w:me,tc,ti,at:Date.now()},hostSide==='b'?{side:'b'}:{});
     if((a==='b'||requested)&&cur.status==='waiting'&&cur.w&&!olPresenceExpired(cur.w.seen,olPresenceNow())&&cur.w.k!==me.k&&(!requested||requested===(cur.side==='b'?'w':'b'))){joinedFrom=cur;const gid='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const o=Object.assign({},cur,{status:'playing',gid,at:Date.now()});const ownB=cur.side==='b';delete o.side;if(ownB){o.w=me;o.b=cur.w}else o.b=me;return o}
     return;
@@ -16769,7 +16780,7 @@ olLeave=async function(){
   if(OL.spect){olLeaveLocal();return}
   try{if(gid&&!OL.reported&&!over)await olReport({win:opp(OL.color),why:'ออกจากห้อง (ยอมแพ้)'})}catch(e){}
   try{const ref=OL.db.ref('lobby/r'+i);try{ref.onDisconnect().cancel()}catch(e){}
-    await ref.transaction(cur=>cur&&me&&(gid?cur.gid===gid:cur.status==='waiting')&&((cur.w&&cur.w.k===me.key)||(cur.b&&cur.b.k===me.key))?{status:'empty'}:undefined,()=>{},false);
+    await ref.transaction(cur=>cur&&me&&(gid?cur.gid===gid:cur.status==='waiting')&&((cur.w&&cur.w.k===me.key)||(cur.b&&cur.b.k===me.key))?(olAutoBotIs(cur,i)?olAutoBotSeat(i,olPresenceNow()):{status:'empty'}):undefined,()=>{},false);
     if(!gid)try{OL.db.ref('games/wait_r'+i).remove()}catch(e){}
   }catch(e){}
   olLeaveLocal(); // The final navigation wrapper returns to the lobby.
@@ -17623,7 +17634,7 @@ async function olHostBot(){
       return},(err,ok,snap)=>{res={err,ok,val:snap&&snap.val()}},false);
     if(!res||res.err||!res.ok)return false;
     try{await olWriteGameHeader(res.val)}catch(e){}
-    Object.assign(OL_HB,{key:bot.k,active:true,gid:null,games:0,calledKey:'',moveKey:'',doneSaid:false,rmDone:''});return true}
+    Object.assign(OL_HB,{key:bot.k,active:true,autoSeat:false,gid:null,games:0,calledKey:'',moveKey:'',doneSaid:false,rmDone:''});return true}
   catch(e){olMsg(olNNError(e));return false}}
 function olHbSay(t){try{if(OL.db&&OL.gid)OL.db.ref('games/'+OL.gid+'/chat').push({n:OL_HB.name,m:t,at:olTS()}).catch(()=>{})}catch(e){}}
 setInterval(()=>{try{
@@ -17640,19 +17651,23 @@ setInterval(()=>{try{
     if(!last&&rm[hc]&&!rm[bc]&&OL_HB.rmDone!==OL.gid){OL_HB.rmDone=OL.gid;OL.db.ref('games/'+OL.gid+'/rematch/'+bc).set(true).catch(()=>{})}
     if(last&&!OL_HB.doneSaid){OL_HB.doneSaid=true;olHbSay('เล่นครบ '+OL_AIOFFER.maxGames+' เกมแล้วครับ ขอตัวไปห้องรวมก่อน ขอบคุณที่เล่นด้วยครับ 🙏')}
     return}
-  if(turn!==bc||thinking||setup||replayView)return;
+  if(turn!==bc||thinking||setup||replayView||(OL_HB.autoSeat&&!olPresenceConnected))return;
   const key=OL.gid+':'+mlog.length,now=Date.now();
   if(OL_HB.calledKey===key)return;
   if(OL_HB.moveKey!==key){OL_HB.moveKey=key;const low=(typeof clk!=='undefined'&&clk[bc]<20000);OL_HB.moveAt=now+(low?200:1000+Math.random()*2500);return}
   if(now<OL_HB.moveAt)return;
   OL_HB.calledKey=key;
   const lv=+OL_AIOFFER.level||3,botKey=OL_HB.key;
-  const valid=()=>OL_HB.active&&OL_HB.key===botKey&&!OL.spect&&!over&&!OL.reported&&turn===bc&&key===OL.gid+':'+mlog.length&&!setup&&!replayView;
+  const valid=()=>OL_HB.active&&OL_HB.key===botKey&&!OL.spect&&!over&&!OL.reported&&turn===bc&&key===OL.gid+':'+mlog.length&&!setup&&!replayView&&(!OL_HB.autoSeat||olPresenceConnected);
   (async()=>{
-    const mv=await olModernMove(bc,lv,valid);if(!mv||!valid())return;
+    const mv=await olModernMove(bc,lv,valid);if(!mv||!valid()){if(OL_HB.calledKey===key)OL_HB.calledKey='';return;}
     const add=(+$('ct').value>0)?(+$('ci').value||0)*1000:0,nc={w:clk.w,b:clk.b};nc[bc]+=add;
-    await OL.db.ref('games/'+OL.gid+'/moves/'+mlog.length).set({u:sqn(mv[0])+sqn(mv[1]),c:bc,wt:Math.max(0,Math.round(nc.w)),bt:Math.max(0,Math.round(nc.b))});
-  })().catch(e=>{if(valid()){olMsg(olNNError(e));OL_HB.calledKey='';OL_HB.moveAt=Date.now()+3000}})
+    const g=OL.gid,k=mlog.length,v={u:sqn(mv[0])+sqn(mv[1]),c:bc,wt:Math.max(0,Math.round(nc.w)),bt:Math.max(0,Math.round(nc.b))};
+    if(OL_HB.autoSeat){
+      const result=await OL.db.ref('games/'+g).transaction(cur=>valid()?olAutoBotCommit(cur,k,v):undefined,undefined,false);
+      if(!result.committed&&valid()){OL_HB.calledKey='';OL_HB.moveAt=Date.now()+1500}
+    }else await OL.db.ref('games/'+g+'/moves/'+k).set(v);
+  })().catch(e=>{if(OL_HB.calledKey===key){OL_HB.calledKey='';OL_HB.moveAt=Date.now()+3000}if(valid())olMsg(olNNError(e))})
 
 }catch(e){}},700);
 /* ===== v9020: โหมดบอท 🤖 — เปิดหน้าเว็บด้วย ?bot=1 แล้วเรียวเมืองทอง (AI) จะไปนั่งรอในห้อง · มีคนมาก็เล่นด้วย ไม่เกิน N เกม แล้วออกห้องรวมพักสักครู่ แล้วสุ่มห้องใหม่นั่งรอต่อ
@@ -17835,48 +17850,90 @@ async function olBookMove(side,lv){try{if(typeof opnTry!=='function')return null
 
 /* ===== v9028: บอท 🤖 เรียวเมืองทอง ประจำห้อง — เมื่อมีคนเปิดหน้านี้ในเครื่องคอมพิวเตอร์และเข้าส่วนออนไลน์ หน้านั้นจะเปิดเฟรมซ่อน (โหมดบอท) ไปนั่งรอในห้องที่ตั้งไว้
    · ห้องไหนมีบอท/คนนั่งอยู่แล้วก็ข้าม (ห้องหนึ่งมีบอทตัวเดียว) · ปิดหน้า = บอทหายและห้องว่างเอง · เจ้าของหน้ากดปิดบอทได้ที่ท้ายห้องรวม · ไม่ทำงานบนมือถือ/จอแคบ ===== */
-const OL_AUTOBOT={on:true,rooms:[1,3],sides:{1:'b'},name:'🤖 เรียวเมืองทอง (AI)',level:'3',tc:7,minWidth:900};
-{let frames=[],chip=null,started=false;
- const pendingFrames=new Map();
- const q=new URLSearchParams(location.search),force=q.get('autobot')==='1';
- const enabled=()=>{try{return localStorage.getItem('makruk-autobot')!=='0'}catch(e){return true}};
- const eligible=()=>OL_AUTOBOT.on&&!OL_BOT&&q.get('embed')!=='1'&&(force||(!navigator.webdriver&&innerWidth>=OL_AUTOBOT.minWidth&&!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
- function chipTxt(){let st='';try{st=frames.map(f=>{const S=f.contentWindow.OL_BOT.S;return S.st==='play'?'กำลังเล่น':S.st==='wait'?'นั่งรอ':'พัก'}).join('/')}catch(e){}
-  return '🤖 เรียวเมืองทองประจำห้อง '+OL_AUTOBOT.rooms.join(', ')+(st?' · '+st:'')}
- function chipDraw(){
-  const lobby=document.querySelector('#olBox .olIn');
-  if(!lobby)return;
-  if(!chip){
-    chip=document.createElement('div');chip.id='abChip';
-    chip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px';
-  }
-  if(chip.parentNode!==lobby)lobby.appendChild(chip);
-  chip.innerHTML='<span></span><button type="button" style="font:inherit;padding:1px 7px;border-radius:6px;border:1px solid #fff6;background:#0006;color:#fff;cursor:pointer"></button>';
-  chip.firstChild.textContent=frames.length?chipTxt():'🤖 บอทเรียวเมืองทองประจำห้อง: ปิดอยู่';
-  const b=chip.lastChild;b.textContent=frames.length?'ปิดบอท':'เปิดบอท';b.onclick=()=>{try{localStorage.setItem('makruk-autobot',frames.length?'0':'1')}catch(e){}frames.length?abStop():abStart();chipDraw()}}
- window.abStop=function(){
-  const closing=frames;
-  frames=[];
-  for(const f of closing){
-   if(pendingFrames.has(f)){
-    clearTimeout(pendingFrames.get(f));
-    pendingFrames.delete(f);
-    continue;
+/* RealMakruk lightweight bot reservations: no hidden iframe, no host in idle lobby. */
+const OL_AUTOBOT={on:true,rooms:[1,3],sides:{1:'b',3:'w'},level:'3',tc:7};
+function olAutoBotSeat(i,now){
+  if(!OL_AUTOBOT.rooms.includes(i))return;
+  const seat={status:'waiting',w:{n:'🤖 เรียวเมืองทอง (AI)',k:'guest_bot_auto_r'+i},tc:OL_AUTOBOT.tc,ti:0,at:now,autoBot:1,hb:1};
+  if(OL_AUTOBOT.sides[i]==='b')seat.side='b';
+  return seat;
+}
+function olAutoBotIs(r,i){
+  return !!(r&&r.autoBot===1&&OL_AUTOBOT.rooms.includes(i)&&
+    (r.status==='waiting'?r.w&&r.w.k==='guest_bot_auto_r'+i:r.status==='playing'&&r.hb===1&&['w','b'].some(c=>r[c]&&r[c].k==='guest_bot_auto_r'+i)));
+}
+function olAutoBotReserve(cur,i,now){
+  if(!cur||!cur.status||cur.status==='empty')return olAutoBotSeat(i,now);
+}
+function olAutoBotJoin(cur,i,me,action,now,gid){
+  if(!olAutoBotIs(cur,i)||cur.status!=='waiting'||!me||!me.k||me.k===cur.w.k)return;
+  const hc=cur.side==='b'?'w':'b';
+  if(action!=='b'&&action!=='join-'+hc)return;
+  const bot=Object.assign({},cur.w,{seen:now}),human=Object.assign({},me,{seen:now});
+  const next=Object.assign({},cur,{status:'playing',gid,at:now,hb:1,w:hc==='w'?human:bot,b:hc==='b'?human:bot});
+  delete next.side;return next;
+}
+function olAutoBotPlayer(r,i,key){
+  if(!olAutoBotIs(r,i)||r.status!=='playing'||!key)return null;
+  const bc=['w','b'].find(c=>r[c]&&r[c].k==='guest_bot_auto_r'+i);
+  return bc&&r[opp(bc)]&&r[opp(bc)].k===key?bc:null;
+}
+function olAutoBotCommit(cur,k,v){
+  if(!cur||cur.result||!Number.isInteger(k)||k<0||!v||v.c!==(k%2?'b':'w'))return;
+  const m=cur.moves||{};
+  if(m[k]!=null||Object.keys(m).filter(x=>m[x]!=null).length!==k)return;
+  for(let j=0;j<k;j++)if(!m[j]||!m[j].u)return;
+  return Object.assign({},cur,{moves:Object.assign({},m,{[k]:v})});
+}
+{let reserveBusy=false,reserveAt=0,activation=null;
+ const allowed=()=>OL_AUTOBOT.on&&OL_SITE&&!OL_BOT_PAGE&&OL.db&&OL.lobbyRef&&olPresenceConnected;
+ async function reserve(){
+   if(!allowed()||reserveBusy||Date.now()-reserveAt<1000)return;
+   const L=OL.lobby||{},free=OL_AUTOBOT.rooms.filter(i=>!L['r'+i]||!L['r'+i].status||L['r'+i].status==='empty');
+   if(!free.length)return;
+   reserveBusy=true;reserveAt=Date.now();
+   try{await Promise.all(free.map(i=>OL.db.ref('lobby/r'+i).transaction(cur=>olAutoBotReserve(cur,i,olPresenceNow()),undefined,false)))}
+   catch(e){console.warn('Bot reservation:',e&&e.message||e)}finally{reserveBusy=false}
+ }
+ async function activate(){
+   if(!allowed()||!OL.room||!OL.gid||OL.spect||!OL.me||!OL.info)return;
+   const i=OL.room,g=OL.gid,key=OL.me.key,bc=olAutoBotPlayer(OL.info,i,key);
+   if(!bc||OL_HB.active&&OL_HB.key==='guest_bot_auto_r'+i||activation===g)return;
+   activation=g;
+   const same=()=>OL.room===i&&OL.gid===g&&!OL.spect&&OL.me&&OL.me.key===key&&olAutoBotPlayer(OL.info,i,key)===bc;
+   try{
+     // Wait for the initial Firebase move stream before allowing a search on a rejoined game.
+     const snap=await OL.db.ref('games/'+g+'/moves').once('value');
+     const moves=snap.val()||{},n=Object.keys(moves).filter(k=>moves[k]!=null).length;
+     if(!same()||mlog.length<n||!olPresenceConnected)return;
+     Object.assign(OL_HB,{key:'guest_bot_auto_r'+i,name:'🤖 เรียวเมืองทอง (AI)',active:true,autoSeat:true,gid:null,games:0,calledKey:'',moveKey:'',rmDone:'',mkG:'',doneSaid:false});
+     olPresenceHeartbeat();
+   }catch(e){if(same())olMsg('AI: กำลังรอเชื่อมต่อเกมเดิม · '+(e.message||''))}
+   finally{if(activation===g)activation=null}
+ }
+ function tick(){reserve();activate()}
+ {const old=olStartGame;olStartGame=function(r){
+   if(OL_HB.autoSeat){OL_HB.active=false;OL_HB.autoSeat=false;OL_HB.calledKey='';}
+   const out=old.apply(this,arguments);activate();return out;
+ }}
+ {const old=olRemoteMove;olRemoteMove=function(k,v){
+   const out=old.apply(this,arguments);
+   // The human client is also the bot host: publish a terminal bot move for spectators.
+   if(OL.gid&&!OL.spect&&!OL.reported&&over&&!OL.applying&&OL.me&&olAutoBotPlayer(OL.info,OL.room,OL.me.key)){
+     const mate=!legal(B,turn).length&&inCheck(B,turn);
+     const result=timeLoss?{win:opp(timeLoss),why:'หมดเวลา'}:mate?{win:opp(turn),why:'รุกจน'}:{win:'d',why:(msg||'เสมอ').replace(/^เสมอ\s*·?\s*/,'')||'เสมอ'};
+     olReport(result).catch(e=>olMsg('⚠ บันทึกผลไม่สำเร็จ: '+e.message));
    }
-   const timeout=setTimeout(()=>f.remove(),5000);
-   const remove=()=>{clearTimeout(timeout);f.remove()};
-   try{Promise.resolve(f.contentWindow?.olStopEmbeddedBot?.()).then(remove,remove)}catch(e){remove()}
-  }
- };
- window.abStart=function(){if(frames.length||!eligible()||!enabled())return;
-  OL_AUTOBOT.rooms.forEach((r,i)=>{const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.cssText='position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none;left:-9999px';
-   f.src=location.pathname+'?bot=1&embed=1&stay=1&speechfix=2&rooms='+r+'&level='+OL_AUTOBOT.level+'&tc='+OL_AUTOBOT.tc+((OL_AUTOBOT.sides||{})[r]==='b'?'&side=b':'')+'&name='+encodeURIComponent(OL_AUTOBOT.name);
-   pendingFrames.set(f,setTimeout(()=>{
-    if(pendingFrames.delete(f))document.body.appendChild(f);
-   },i*1500));
-   frames.push(f)});chipDraw()};
- {const old=olOpen;olOpen=async function(){const r=await old.apply(this,arguments);try{if(!started&&eligible()){started=true;setTimeout(()=>{if(enabled())abStart();else chipDraw()},2500)}}catch(e){}return r}}
- setInterval(()=>{if(chip&&frames.length)chip.firstChild.textContent=chipTxt()},3000);
+   return out;
+ }}
+ {const old=olLeaveLocal;olLeaveLocal=function(){
+   if(OL_HB.autoSeat){OL_HB.active=false;OL_HB.autoSeat=false;OL_HB.calledKey='';}
+   const out=old.apply(this,arguments);reserve();return out;
+ }}
+ {const old=olLobbyRender;olLobbyRender=function(){const out=old.apply(this,arguments);reserve();return out}}
+ {const old=olOpen;olOpen=async function(){const out=await old.apply(this,arguments);tick();return out}}
+ setInterval(tick,1500);addEventListener('focus',tick);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 }
 
 /* ===== v9029: ปุ่มในรายการห้องแข่งขัน (ท้าดวล / เปิดห้องเล่น / รับชมสด / กลับเข้าห้อง) เป็นสีน้ำเงิน ตัวหนังสือขาว เห็นชัดในธีมมืด ===== */
@@ -18232,7 +18289,7 @@ function olPresenceCanCheckGame(r,now){
   });
 }
 function olPresenceAbandoned(r,now,gone){
-  if(r.status==='waiting')return !!(r.w&&olPresenceExpired(r.w.seen,now));
+  if(r.status==='waiting')return r.autoBot!==1&&!!(r.w&&olPresenceExpired(r.w.seen,now));
   if(!gone||!olPresenceCanCheckGame(r,now))return false;
   return ['w','b'].every(c=>{
     // An in-page opponent shares the connection of the human hosting it.
