@@ -19273,49 +19273,6 @@ html.rm-phone:not(.rm-phone-landscape):not(.rm-board-focus).rm-thai-tray-board b
 html.rm-phone:not(.rm-phone-landscape):not(.rm-board-focus) body #bx>#fk{grid-column:3;grid-row:2;min-width:0;}
 html.rm-phone:not(.rm-phone-landscape):not(.rm-board-focus) body #bx>div:not([id]){display:none!important;}
 html.rm-phone:not(.rm-phone-landscape):not(.rm-board-focus)[data-pic] body #bx>:is(#rk,#fk){display:none!important;}
-/* Landscape: keep the right panel unless moving it below increases the playable board size. */
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below]:is(:has(#olBar:not([hidden])),:not(:has(#olBar:not([hidden])))) body.fs #bw#bw{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:var(--rm-phone-h) auto!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below] body.fs #bx{--b:var(--rm-wide-landscape-b)!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below]:is(:has(#olBar:not([hidden])),:not(:has(#olBar:not([hidden])))) body.fs #bw>#rmFocusPlayers:not([hidden]){
- grid-column:1!important;grid-row:2!important;height:auto!important;max-height:none!important;overflow:visible!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:4px!important;
-}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below] body.fs #rmFocusPlayers .rmFPlayer[data-side]{grid-row:1!important;grid-column:1!important;align-self:stretch!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below] body.fs #rmFocusPlayers .rmFPlayer[data-side=w]{grid-column:2!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below] body.fs #rmFocusPlayers[data-flip="1"] .rmFPlayer[data-side=w]{grid-column:1!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below] body.fs #rmFocusPlayers[data-flip="1"] .rmFPlayer[data-side=b]{grid-column:2!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below]:is(:has(#olBar:not([hidden])),:not(:has(#olBar:not([hidden])))) body.fs #rmFocusMiddle{grid-column:1/-1!important;grid-row:2!important;height:auto!important;max-height:none!important;overflow:visible!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below]:is(:has(#olBar:not([hidden])),:not(:has(#olBar:not([hidden])))) body.fs #rmFocusChat:not([hidden]){min-height:100px!important;flex:0 0 auto!important;}
-html.rm-phone-landscape.rm-board-focus[data-rm-menu-below]:is(:has(#olBar:not([hidden])),:not(:has(#olBar:not([hidden])))) body.fs #rmFocusChat #olChatLog{height:88px!important;min-height:88px!important;max-height:120px!important;flex:none!important;overflow:auto!important;}
 </style>
-<script id="rm-mobile-adaptive-board-js">
-(function(){
- const root=document.documentElement,body=document.body,bw=document.getElementById('bw'),eb=document.getElementById('eb'),rk=document.getElementById('rk'),main=document.querySelector('main');if(!bw||!main)return;
- let pending=false;
- function decide(){
-   pending=false;
-   if(!root.classList.contains('rm-phone-landscape')||!root.classList.contains('rm-board-focus')||!body.classList.contains('fs')){if(root.hasAttribute('data-rm-menu-below'))root.removeAttribute('data-rm-menu-below');return;}
-   const virt=root.hasAttribute('data-rm-virtual-landscape'),W=virt?innerHeight:innerWidth,H=virt?innerWidth:innerHeight;
-   if(W<=0||H<=0||bw.clientWidth<=0)return;
-   const cs=getComputedStyle(main),px=x=>parseFloat(x)||0;
-   const sx=virt?0:Math.max(0,px(cs.paddingLeft)+px(cs.paddingRight)-8),sy=virt?0:Math.max(0,px(cs.paddingTop)+px(cs.paddingBottom)-8);
-   const tray=root.classList.contains('rm-thai-tray-board'),pic=root.hasAttribute('data-pic');
-   const side=Math.max(120,Math.min(230,W*.23)),room=W-side-42-sx;
-   const cap=tray?(H-16-sy)*50/33:H-(pic?18:24)-sy;
-   // Allow for the evaluation bar, coordinate labels, gaps and the border when visible.
-   const visibleWidth=e=>e&&getComputedStyle(e).display!=='none'?e.offsetWidth:0;
-   const reserve=visibleWidth(eb)+visibleWidth(rk)+(pic?8:22);
-   const usable=Math.min(W-sx-8,bw.clientWidth)-reserve;
-   const sideSize=Math.max(70,Math.min(room,cap)),belowSize=Math.max(70,Math.min(usable,cap));
-   const move=belowSize>sideSize+1;
-   const width=Math.floor(belowSize)+'px';
-   if(move&&root.style.getPropertyValue('--rm-wide-landscape-b')!==width)root.style.setProperty('--rm-wide-landscape-b',width);
-   if(root.hasAttribute('data-rm-menu-below')!==move)root.toggleAttribute('data-rm-menu-below',move);
- }
- function queue(){if(!pending){pending=true;requestAnimationFrame(decide);}}
- const obs=new MutationObserver(queue);obs.observe(root,{attributes:true,attributeFilter:['class','data-pic','data-olfair','data-rm-virtual-landscape']});obs.observe(body,{attributes:true,attributeFilter:['class']});
- if(window.ResizeObserver)new ResizeObserver(queue).observe(bw);
- window.addEventListener('resize',queue,{passive:true});window.addEventListener('orientationchange',queue);if(window.visualViewport)visualViewport.addEventListener('resize',queue,{passive:true});queue();
-})();
-</script>
 </body>
 </html>
