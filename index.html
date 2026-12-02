@@ -18617,7 +18617,9 @@ html.rm-board-focus body.fs #rmMobState{order:-77!important}
    const explicitMobile=!!(navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
    const desktopOS=/Windows|Win32|Win64|Macintosh|MacIntel|X11|CrOS|Linux x86_64/i.test(ua+' '+platform);
    const mobile=explicitMobile||(!desktopOS&&(/Mobile/i.test(ua)||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600)));
-   const landscape=matchMedia('(orientation: landscape)').matches;
+   const physicalLandscape=matchMedia('(orientation: landscape)').matches;
+   if(physicalLandscape)root.removeAttribute('data-rm-virtual-landscape');
+   const landscape=physicalLandscape||(mobile&&root.hasAttribute('data-rm-virtual-landscape'));
    root.classList.toggle('rm-phone',mobile);
    root.classList.toggle('rm-phone-landscape',mobile&&landscape);
    if(!landscape)root.removeAttribute('data-rm-mobile-dismissed');
@@ -18637,8 +18639,9 @@ html.rm-board-focus body.fs #rmMobState{order:-77!important}
      else{button.setAttribute('aria-controls','pn');layMenuBtn(false);window.scrollTo(0,0);}
      was=active;
    }
-   root.classList.toggle('rm-focus-below',active&&board.getBoundingClientRect().bottom<innerHeight*.25);
-    if(active){const below=board.getBoundingClientRect().bottom<innerHeight*.25;
+   const below=active&&(root.hasAttribute('data-rm-virtual-landscape')?body.scrollTop>board.offsetHeight*.75:board.getBoundingClientRect().bottom<innerHeight*.25);
+   root.classList.toggle('rm-focus-below',below);
+    if(active){
      const label=below?'↑ กลับกระดาน':'☰ เมนูด้านล่าง';
      if(button.textContent!==label)button.textContent=label;
      button.setAttribute('aria-expanded',String(below));
@@ -18646,14 +18649,15 @@ html.rm-board-focus body.fs #rmMobState{order:-77!important}
  }
  button.onclick=function(e){
    if(!root.classList.contains('rm-board-focus'))return originalMenu&&originalMenu.call(this,e);
-   const below=board.getBoundingClientRect().bottom<innerHeight*.25;
-   if(below)window.scrollTo({top:0,behavior:'smooth'});
+   const virtual=root.hasAttribute('data-rm-virtual-landscape');
+   const below=virtual?body.scrollTop>board.offsetHeight*.75:board.getBoundingClientRect().bottom<innerHeight*.25;
+   if(below)(virtual?body:window).scrollTo({top:0,behavior:'smooth'});
    else{const target=$('fsTools')||$('qb')||$('rc');if(target)target.scrollIntoView({block:'start',behavior:'smooth'});}
  };
  const oldFull=setFull;setFull=function(){const r=oldFull.apply(this,arguments);sync();return r};
  const oldBar=olBarSync;olBarSync=function(){const r=oldBar.apply(this,arguments);sync();return r};
  document.addEventListener('fullscreenchange',sync);window.addEventListener('scroll',sync,{passive:true});window.addEventListener('resize',sync);
- window.rmSyncBoardFocus=sync;setInterval(sync,250);sync();
+ body.addEventListener('scroll',sync,{passive:true});window.rmSyncBoardFocus=sync;setInterval(sync,250);sync();
 })();
 </script>
 
@@ -18751,7 +18755,7 @@ html body #rmFocusEnd{background:linear-gradient(#a34a4d,#64232a)!important;}
  const full=()=>root.classList.contains('rm-board-focus')&&document.body.classList.contains('fs');
  const key=()=>OL.room?'online:'+OL.room+':'+OL.gid:'local:'+gid;
  const ended=()=>!setup&&!replayView&&!OL.spect&&!aa&&(OL.room?!!(OL.gid&&(over||OL.reported)):!!over);
- function exitFocus(){if(root.classList.contains('rm-phone')){root.setAttribute('data-rm-mobile-dismissed','');root.removeAttribute('data-rm-mobile-owned');if(screen.orientation?.unlock)try{screen.orientation.unlock()}catch(e){}}root.removeAttribute('data-rm-explicit-focus');root.setAttribute('data-rm-f11-dismissed','');if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}else{setFull(false);if(window.rmSyncBoardFocus)window.rmSyncBoardFocus();}}
+ function exitFocus(){root.removeAttribute('data-rm-virtual-landscape');if(root.classList.contains('rm-phone')){root.setAttribute('data-rm-mobile-dismissed','');root.removeAttribute('data-rm-mobile-owned');if(screen.orientation?.unlock)try{screen.orientation.unlock()}catch(e){}}root.removeAttribute('data-rm-explicit-focus');root.setAttribute('data-rm-f11-dismissed','');if(document.fullscreenElement&&document.exitFullscreen){if(root.classList.contains('rm-phone'))setFull(false);document.exitFullscreen().catch(()=>{});}else{setFull(false);if(window.rmSyncBoardFocus)window.rmSyncBoardFocus();}}
  function nativePrompt(){for(const id of ['olHbAsk','olAiNext']){const e=$(id);if(e&&!e.hidden)return e;}return null;}
  function nativeEnd(p){if(!p)return;const b=p.querySelector('#olHbNo,#olAnNo,#olAnGo');if(b){b.textContent='จบเกม';if(!b.dataset.rmFocusEnd){b.dataset.rmFocusEnd='1';b.addEventListener('click',()=>{dismissed=key();if(full())exitFocus();},{capture:true});}}const yes=p.querySelector('#olHbYes,#olAnYes');if(yes)yes.textContent='เล่นต่อ';}
  function sync(){
@@ -19181,18 +19185,28 @@ html.rm-phone-landscape.rm-board-focus body.fs #rmFocusActions button:last-child
 html.rm-phone-landscape.rm-board-focus body.fs #muBtn{left:max(3px,env(safe-area-inset-left));right:auto;bottom:max(3px,env(safe-area-inset-bottom));width:28px!important;height:28px!important;min-height:0!important;font-size:14px!important;margin:0!important;}
 </style>
 <script id="rm-phone-landscape-js">
-(()=>{const root=document.documentElement;
- const b=document.createElement('button');b.id='rmLandscapeStart';b.type='button';b.dataset.rmAction='nav';b.textContent='↻ เล่นแนวนอนเต็มจอ';b.setAttribute('aria-label','หมุนโทรศัพท์เพื่อเล่นแนวนอนเต็มจอ');
- const note=document.createElement('div');note.id='rmLandscapeNotice';note.hidden=true;note.setAttribute('role','status');note.textContent='กรุณาหมุนมือถือเป็นแนวนอน และเปิดการหมุนหน้าจออัตโนมัติ หากเครื่องล็อกแนวตั้งอยู่';document.body.append(b,note);
- b.onclick=async()=>{root.removeAttribute('data-rm-mobile-dismissed');if(matchMedia('(orientation: landscape)').matches){window.rmSyncBoardFocus?.();return;}
-  note.hidden=false;
-  try{if(!document.fullscreenElement&&document.fullscreenEnabled&&root.requestFullscreen)await root.requestFullscreen();if(screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){/* iOS and browsers without lock: manual rotation remains available. */}
-  window.rmSyncBoardFocus?.();if(matchMedia('(orientation: landscape)').matches)note.hidden=true;
+(()=>{const root=document.documentElement,body=document.body;
+ const mq=matchMedia('(orientation: landscape)');
+ const b=document.createElement('button');b.id='rmLandscapeStart';b.type='button';b.dataset.rmAction='nav';b.textContent='↻ เล่นแนวนอนเต็มจอ';b.setAttribute('aria-label','เล่นแนวนอนเต็มจอ');
+ const note=document.createElement('div');note.id='rmLandscapeNotice';note.hidden=true;note.setAttribute('role','status');note.textContent='หากหมุนหน้าจอไม่ได้ ให้เปิดการหมุนอัตโนมัติ หรือเปิดเว็บไซต์ใน Chrome';body.append(b,note);
+ let busy=false;
+ function sync(){window.rmSyncBoardFocus?.();}
+ function virtual(){if(!mq.matches){root.setAttribute('data-rm-virtual-landscape','');body.scrollTop=0;}sync();}
+ b.onclick=async()=>{
+  if(busy)return;busy=true;root.removeAttribute('data-rm-mobile-dismissed');note.hidden=true;
+  if(mq.matches){sync();busy=false;return;}
+  // Request fullscreen and orientation independently: WebViews may reject either.
+  try{if(!document.fullscreenElement&&document.fullscreenEnabled&&root.requestFullscreen)await root.requestFullscreen();}catch(e){}
+  try{if(!mq.matches&&screen.orientation?.lock)await screen.orientation.lock('landscape');}catch(e){}
+  // If native rotation is blocked (e.g. in-app browser), rotate the existing UI in CSS.
+  // No game reload, and the existing squares keep their event handlers.
+  if(!mq.matches)virtual();else sync();
+  busy=false;
  };
- const update=()=>{if(matchMedia('(orientation: landscape)').matches)note.hidden=true;window.rmSyncBoardFocus?.();};
- matchMedia('(orientation: landscape)').addEventListener('change',update);window.addEventListener('orientationchange',update);window.addEventListener('resize',update);
- // Browser Escape / system exit must not immediately re-enter mobile focus.
- let native=!!document.fullscreenElement;document.addEventListener('fullscreenchange',()=>{const now=!!document.fullscreenElement;if(native&&!now&&root.classList.contains('rm-phone')&&matchMedia('(orientation: landscape)').matches){root.setAttribute('data-rm-mobile-dismissed','');root.removeAttribute('data-rm-mobile-owned');document.body.classList.remove('fs');if(screen.orientation?.unlock)try{screen.orientation.unlock()}catch(e){}window.rmSyncBoardFocus?.();}native=now;});
+ const update=()=>{if(mq.matches){root.removeAttribute('data-rm-virtual-landscape');note.hidden=true;}sync();};
+ if(mq.addEventListener)mq.addEventListener('change',update);else if(mq.addListener)mq.addListener(update);
+ window.addEventListener('orientationchange',update);window.addEventListener('resize',update);
+ let native=!!document.fullscreenElement;document.addEventListener('fullscreenchange',()=>{const now=!!document.fullscreenElement;if(native&&!now&&root.classList.contains('rm-phone')&&(mq.matches||root.hasAttribute('data-rm-virtual-landscape'))){root.removeAttribute('data-rm-virtual-landscape');root.setAttribute('data-rm-mobile-dismissed','');root.removeAttribute('data-rm-mobile-owned');body.classList.remove('fs');if(screen.orientation?.unlock)try{screen.orientation.unlock()}catch(e){}sync();}native=now;});
  update();
 })();
 </script>
@@ -19208,6 +19222,36 @@ html:not(.rm-phone).rm-board-focus.rm-thai-tray-board:has(#olBar:not([hidden])) 
 }
 html:not(.rm-phone).rm-board-focus.rm-thai-tray-board[data-olfair] body.fs,
 html:not(.rm-phone).rm-board-focus.rm-thai-tray-board[data-olfair]:has(#olBar:not([hidden])) body.fs.fsTl{--rm-desktop-eval:0px;}
+</style>
+<style id="rm-virtual-landscape-fallback">
+/* Only active when a user taps landscape and native rotation is unavailable. */
+html[data-rm-virtual-landscape]{overflow:hidden!important;overscroll-behavior:none;}
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus body.fs{
+ position:fixed!important;top:0!important;left:100vw!important;right:auto!important;bottom:auto!important;
+ transform:rotate(90deg)!important;transform-origin:top left!important;
+ width:100vh!important;width:100dvh!important;height:100vw!important;height:100dvw!important;
+ max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;
+ overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;
+ --rm-phone-h:calc(100dvw - 12px)!important;
+ --rm-focus-side:clamp(120px,23dvh,230px)!important;
+ --rm-focus-room:calc(100dvh - var(--rm-focus-side) - 42px)!important;
+}
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus body.fs,
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus:has(#olBar:not([hidden])) body.fs.fsTl{
+ --bsz:max(70px,min(var(--rm-focus-room),calc(var(--rm-phone-h) - 12px)))!important;
+}
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus[data-pic] body.fs,
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus[data-pic]:has(#olBar:not([hidden])) body.fs.fsTl{
+ --bsz:max(70px,min(var(--rm-focus-room),calc(var(--rm-phone-h) - 6px)))!important;
+}
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus.rm-thai-tray-board body.fs,
+html[data-rm-virtual-landscape].rm-phone-landscape.rm-board-focus.rm-thai-tray-board:has(#olBar:not([hidden])) body.fs.fsTl{
+ --bsz:max(70px,min(var(--rm-focus-room),calc((var(--rm-phone-h) - 4px)*50/33)))!important;
+}
+html[data-rm-virtual-landscape].rm-board-focus body.fs main{padding:4px!important;min-height:0!important;}
+html[data-rm-virtual-landscape].rm-board-focus body.fs #bw{grid-template-rows:var(--rm-phone-h) auto!important;}
+html[data-rm-virtual-landscape].rm-board-focus body.fs #bw>#rmFocusPlayers:not([hidden]){height:100%!important;max-height:var(--rm-phone-h)!important;}
+html[data-rm-virtual-landscape].rm-board-focus body.fs #rmFocusPlayers .rmFTime{font-size:clamp(16px,4.8dvw,24px)!important;}
 </style>
 </body>
 </html>
