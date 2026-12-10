@@ -1,18 +1,17 @@
 {
-  "ver": "thai-metal-tray-20261129-v4",
-  "theme": "thaigold",
-  "board": {
-    "v": "thaimetaltray",
-    "c": "#79502d",
-    "a": false,
-    "b": 100
-  },
-  "grid": {
-    "w": 0,
-    "o": 100,
-    "a": false,
-    "c": "#d4af37"
-  },
-  "pieceSet": "เงิน–ทองลายไทย",
-  "tnt": false
+ "ver": "2026-12-10T15:18:04.259Z",
+ "theme": "thaigold",
+ "board": {
+  "v": "nb2",
+  "c": "#79502d",
+  "a": false,
+  "b": 100
+ },
+ "grid": {
+  "w": 0,
+  "o": 100,
+  "a": false,
+  "c": "#d4af37"
+ },
+ "pieceSet": "ไม้เงา"
 }
