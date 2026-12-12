@@ -1,8 +1,8 @@
 {
- "ver": "2026-12-13-clay-v1",
+ "ver": "2026-12-13-clay-frame-v2",
  "theme": "thaigold",
  "board": {
-  "v": "clayblue",
+  "v": "clayblueframe",
   "c": "#7fa3c4",
   "a": false,
   "b": 100
