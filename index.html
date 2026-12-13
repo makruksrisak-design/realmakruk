@@ -17080,6 +17080,7 @@ function olChooseSeat(i){
     if(side!=='s'&&!available(side)){refresh();return}
     const r=(OL.lobby||{})['r'+i]||{},action=side==='s'?'s':r.status==='waiting'?'join-'+side:side==='b'?'host-b':'w';
     joining=true;d.close();
+    if(root.classList.contains('rm-phone')&&document.fullscreenEnabled&&!document.fullscreenElement&&root.requestFullscreen){try{requested=root.requestFullscreen().then(()=>true,()=>false)}catch{}}
     try{await olRoomAct(i,action)}catch(e){olSt('⚠ เข้าห้องไม่ได้: '+e.message)}
     if(await requested){
       if(OL.room===i && document.fullscreenElement===root) olOwnsRoomFullscreen=true;
@@ -18692,7 +18693,7 @@ html.rm-board-focus body.fs #rmMobState{order:-77!important}
    if(!mobileAuto&&root.hasAttribute('data-rm-mobile-owned')){root.removeAttribute('data-rm-mobile-owned');body.classList.remove('fs');}
    const browserWindowFull=!mobile&&innerWidth>=700 && window.outerHeight>0 && Math.abs(window.outerHeight-window.innerHeight)<=12 && Math.abs(window.outerHeight-screen.height)<=24 && Math.abs(window.outerWidth-screen.width)<=24;
    if(!browserWindowFull)root.removeAttribute('data-rm-f11-dismissed');
-   const onlineFull=online&&(mobileAuto||(!mobile||landscape)&&(!!document.fullscreenElement||root.hasAttribute('data-rm-explicit-focus')||(browserWindowFull&&!root.hasAttribute('data-rm-f11-dismissed'))));
+   const onlineFull=online&&(root.classList.contains('rm-in-room')||mobileAuto||(!mobile||landscape)&&(!!document.fullscreenElement||root.hasAttribute('data-rm-explicit-focus')||(browserWindowFull&&!root.hasAttribute('data-rm-f11-dismissed'))));
    if(!online)root.removeAttribute('data-rm-explicit-focus');
    if(onlineFull&&!body.classList.contains('fs'))body.classList.add('fs');
    const active=online?!!onlineFull:body.classList.contains('fs')&&(!mobile||landscape);
@@ -19325,5 +19326,150 @@ html.rm-clay-frame[data-pic] body #bx#bx>#rk#rk,html.rm-clay-frame[data-pic] bod
 #rmClayRim span{position:absolute;transform:translate(-50%,-50%);font:700 calc(var(--b) * .026)/1 Tahoma,sans-serif;color:#f1d28a;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none}
 html.rm-phone:not(.rm-phone-landscape):not(.rm-board-focus).rm-clay-board:not(.rm-clay-frame)[data-pic] body #bx#bx{--b:calc(100cqw - var(--rm-p-eval) - 28px)!important;}
 </style>
+<style id="rm-room-fit">
+/* Keep the original board and chat nodes, including their touch handlers. */
+html.rm-in-room #ttl,html.rm-in-room #fsTools::before,html.rm-in-room #rmMobBrand,
+html.rm-in-room #rmLandscapeStart,html.rm-in-room #rmLandscapeNotice{display:none!important;content:none!important}
+html.rm-in-room.rm-board-focus{overflow-x:hidden}
+html.rm-in-room.rm-board-focus body.fs.fs,html.rm-in-room.rm-board-focus[data-rm-virtual-landscape] body.fs.fs{
+ --rm-phone-h:var(--roomH)!important;--rm-focus-side:var(--roomPanel)!important;--bsz:var(--roomSize)!important;
+ margin:0!important;max-width:none!important;overflow-x:hidden!important;
+}
+html.rm-in-room.rm-board-focus[data-rm-virtual-landscape] body.fs.fs{left:var(--roomOuterH)!important;width:var(--roomOuterW)!important;height:var(--roomOuterH)!important}
+html.rm-in-room.rm-board-focus:has(#bw) body.fs.fs main{box-sizing:border-box!important;padding:var(--roomPad)!important;width:var(--roomOuterW)!important;max-width:none!important;gap:6px!important;align-items:stretch!important}
+html.rm-in-room.rm-board-focus body.fs main #bw#bw#bw{
+ display:grid!important;grid-template-columns:var(--roomCol) minmax(0,1fr)!important;grid-template-rows:var(--roomH) auto!important;
+ gap:var(--roomGap)!important;align-content:start!important;justify-content:start!important;box-sizing:border-box!important;
+ width:100%!important;min-width:0!important;padding:0!important;margin:0!important;max-width:none!important;height:auto!important;
+}
+html.rm-in-room.rm-board-focus main #bw#bw#bw>:is(#rmMobTop,#rmMobBot,#rmMobState){display:none!important}
+html.rm-in-room.rm-board-focus body.fs main #bw#bw#bw #bx{--b:var(--roomSize)!important;justify-self:center!important;align-self:center!important;margin:0!important}
+html.rm-in-room.rm-board-focus main #bw#bw#bw #rmFocusPlayers:not([hidden]){
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto minmax(0,1fr)!important;
+ gap:var(--roomSpace)!important;padding:0!important;max-height:none!important;overflow-y:auto!important;
+}
+html.rm-in-room.rm-board-focus #bw #rmFocusPlayers .rmFPlayer{
+ grid-row:1!important;grid-column:auto!important;order:0!important;min-width:0!important;padding:4px!important;gap:3px!important;
+ flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-evenly!important;
+}
+html.rm-in-room #bw #rmFocusPlayers .rmFName{font-size:var(--roomFont)!important;line-height:1.2!important;min-width:0!important}
+html.rm-in-room #bw #rmFocusPlayers .rmFTime{font-size:calc(var(--roomFont) + 3px)!important;padding:2px 5px!important;line-height:1.1!important}
+html.rm-in-room.rm-board-focus #bw #rmFocusPlayers #rmFocusMiddle{
+ grid-column:1/-1!important;grid-row:2!important;min-height:0!important;gap:var(--roomSpace)!important;display:flex!important;flex-direction:column!important;overflow-y:auto!important}
+html.rm-in-room #bw #rmFocusPlayers #rmFocusMiddle :is(button,select,input){font-size:var(--roomFont)!important;min-height:var(--roomButton)!important;height:auto!important;line-height:1.25!important;padding:3px 4px!important;margin:0!important;min-width:0!important}
+html.rm-in-room #bw #rmFocusPlayers #rmFocusMiddle #rmFocusActions:not([hidden]),html.rm-in-room #bw #rmFocusMiddle #rmRoomTools{
+ display:flex!important;flex:0 0 auto!important;gap:var(--roomSpace)!important;flex-wrap:wrap!important;align-items:stretch!important;width:100%!important}
+html.rm-in-room #bw #rmFocusMiddle #rmRoomTools button,html.rm-in-room #bw #rmFocusMiddle #rmFocusActions button:not([hidden]){
+ flex:1 1 auto!important;width:auto!important;position:static!important;white-space:normal!important;max-height:none!important}
+html.rm-in-room #bw #rmFocusMiddle #rmRoomTools #muBtn{flex:0 0 var(--roomButton)!important;transform:none!important;max-width:40px!important}
+html.rm-in-room #bw #rmFocusMiddle #rmFocusChat:not([hidden]){display:flex!important;flex:1 0 118px!important;min-height:0!important;padding:4px!important;margin:0!important}
+html.rm-in-room #bw #rmFocusChat #olChat:not([hidden]){display:flex!important;flex-direction:column!important;flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;gap:4px!important}
+html.rm-in-room #bw #rmFocusChat #olChat #olChatLog{flex:1 1 0!important;min-height:35px!important;height:auto!important;max-height:none!important;overflow:auto!important;font-size:max(16px,var(--roomFont))!important;line-height:1.45!important;overflow-wrap:anywhere!important;padding:3px 5px!important}
+html.rm-in-room #bw #rmFocusChat #olChat #olChatLog *{font-size:inherit!important;line-height:inherit!important}
+html.rm-in-room #bw #rmFocusChat #olChat .olCi{flex:none!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:4px!important}
+html.rm-in-room #bw #rmFocusChat #olChat #olQuick{grid-column:1/-1!important;width:100%!important}
+html.rm-in-room #bw #rmFocusChat #olChat #olChatIn{grid-column:1!important;width:100%!important;font-size:16px!important}
+html.rm-in-room #bw #rmFocusChat #olChat button[type=submit]{grid-column:2!important;width:auto!important;min-width:48px!important}
+html.rm-in-room.rm-stack.rm-board-focus body.fs main #bw#bw#bw{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:var(--roomCol) var(--roomPanelH) auto!important}
+html.rm-in-room.rm-stack.rm-board-focus body.fs main #bw#bw#bw #rmFocusPlayers:not([hidden]){grid-column:1!important;grid-row:2!important}
+html.rm-in-room.rm-board-focus body.fs main #bw#bw#bw #rmFocusPlayers{max-width:100%!important;justify-self:stretch!important}
+html.rm-in-room #bw #rmFocusMiddle #rmRoomTools button[hidden]{display:none!important}
+html.rm-in-room #bw #rmFocusMiddle #rmRoomTools #rmRoomRotate{touch-action:manipulation}
+html.rm-in-room #bd{touch-action:none;-webkit-touch-callout:none}
+html.rm-in-room #bw #rmFocusMiddle #rmFocusChat #olChatLog{color:#fff6de!important}
+html.rm-in-room #bw #rmFocusMiddle #rmFocusChat #olChatLog .me{color:#91eac3!important}
+</style>
+<script id="rm-room-responsive">
+(()=>{
+ const root=document.documentElement,body=document.body,mid=$('rmFocusMiddle'),menu=$('rmFocusSideMenu'),exit=$('rmFocusExit'),music=$('muBtn');
+ const tools=document.createElement('div'),rotate=document.createElement('button'),home=document.createComment('music position');
+ tools.id='rmRoomTools';rotate.id='rmRoomRotate';rotate.type='button';rotate.dataset.rmAction='nav';
+ const safe=document.createElement('div');
+ safe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+ const phone=()=>root.classList.contains('rm-phone'),virtual=()=>root.hasAttribute('data-rm-virtual-landscape');
+ const landscape=()=>matchMedia('(orientation: landscape)').matches;
+ let room=null,seq=0,frame=0,manual=false;
+ function fit(){
+  if(!room)return;
+  const vv=window.visualViewport,sim=virtual(),use=vv&&vv.scale===1;
+  const W=Math.floor(use?vv.width:innerWidth),H=Math.floor(use?vv.height:innerHeight);
+  let w=sim?H:W,h=sim?W:H;
+  const cs=getComputedStyle(safe),[t,r,b,l]=['Top','Right','Bottom','Left'].map(k=>parseFloat(cs['padding'+k])||0);
+  const pad=(sim?[r,b,l,t]:[t,r,b,l]).map(n=>n+3);
+  const width=w-pad[1]-pad[3],height=h-pad[0]-pad[2],stack=width<=height||width<520;
+  const gap=phone()?4:7,side=Math.min(width*.42,phone()?224:288);
+  const tray=root.classList.contains('rm-thai-tray-board'),edge=root.classList.contains('rm-clay-frame')?4:root.hasAttribute('data-pic')?10:48;
+  const size=Math.floor(Math.min((stack?width:width-gap-side)-edge,stack?width:((height-5)*(tray?50/33:1))));
+  const col=stack?width:size+edge;
+  root.classList.toggle('rm-stack',stack);
+  const style=root.style;
+  for(const [k,v] of Object.entries({OuterW:w,OuterH:h,H:height,Col:col,Panel:width-gap-col,PanelH:Math.max(270,height-col-gap),Size:size,Gap:gap,Space:phone()?4:8,Font:phone()?(width<720?14:15):18,Button:phone()?32:40}))
+   style.setProperty('--room'+k,v+'px');
+  style.setProperty('--roomPad',pad.map(n=>n+'px').join(' '));
+  rotate.hidden=!phone();
+  rotate.textContent=sim||landscape()?'↶ แนวตั้ง':'↻ แนวนอน';
+  exit.textContent=document.fullscreenElement?'ออกเต็มจอ':'⛶ เต็มจอ';
+ }
+ const queue=()=>{if(room&&!frame)frame=requestAnimationFrame(()=>{frame=0;fit()})};
+ function nativeFull(){
+  if(document.fullscreenElement||!root.requestFullscreen||document.fullscreenEnabled===false)return Promise.resolve(false);
+  try{return Promise.resolve(root.requestFullscreen()).then(()=>true,()=>false)}catch{return Promise.resolve(false)}
+ }
+ function unlock(){try{screen.orientation?.unlock?.()}catch{}}
+ function portrait(){
+  seq++;manual=true;root.removeAttribute('data-rm-virtual-landscape');unlock();
+  if(landscape()&&phone()&&screen.orientation?.lock){
+   try{screen.orientation.lock('portrait').catch(unlock)}catch{unlock()}
+  }
+  window.rmSyncBoardFocus();fit();body.scrollTop=0;window.scrollTo(0,0);
+ }
+ async function wide(request){
+  const id=++seq;manual=false;
+  if(await request){
+   if(!room||id!==seq){if(!room&&document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});return}
+   olOwnsRoomFullscreen=true;
+  }
+  if(!room||id!==seq)return;
+  try{if(screen.orientation?.lock)await Promise.race([screen.orientation.lock('landscape'),new Promise(resolve=>setTimeout(resolve,700))])}catch{}
+  if(!room||manual||id!==seq)return;
+  if(!landscape())root.setAttribute('data-rm-virtual-landscape','');
+  window.rmSyncBoardFocus();fit();body.scrollTop=0;window.scrollTo(0,0);
+ }
+ rotate.onclick=()=>{if(virtual()||landscape())portrait();else wide(nativeFull())};
+ $('bd').addEventListener('pointercancel',e=>{if(room&&pointerDrag?.id===e.pointerId)pointerDrag=null});
+ function update(){
+  if(room===OL.room)return;
+  room=OL.room;seq++;
+  root.classList.toggle('rm-in-room',!!room);
+  if(room){
+   if(!body.classList.contains('fs'))OL.fsAuto=true;
+   mid.prepend(tools);tools.append(menu,rotate,exit);
+   if(music){if(!home.parentNode)music.before(home);tools.append(music)}
+   body.append(safe);
+   exit.onclick=async()=>{
+    if(document.fullscreenElement){seq++;manual=true;unlock();root.removeAttribute('data-rm-virtual-landscape');document.exitFullscreen().catch(()=>{});queue();return}
+    if(await nativeFull()){olOwnsRoomFullscreen=true;queue()}
+    else if(phone()&&!landscape()&&!virtual())wide(Promise.resolve(false));
+    else {exit.textContent='เบราว์เซอร์ไม่รองรับ';setTimeout(queue,1800)}
+   };
+   window.rmSyncBoardFocus();fit();if(phone())wide(nativeFull());
+  }else{
+   if(home.parentNode)home.replaceWith(music);
+   mid.prepend(menu);mid.append(exit);exit.onclick=oldExit;exit.textContent='⛶ ออกจากฟูลสกรีน';tools.remove();safe.remove();
+   root.classList.remove('rm-stack');root.removeAttribute('data-rm-virtual-landscape');unlock();
+   window.rmSyncBoardFocus();
+  }
+ }
+ const oldExit=exit.onclick;
+ const bar=olBarSync;
+ olBarSync=function(){const ret=bar.apply(this,arguments);update();return ret};
+ window.addEventListener('resize',queue);window.visualViewport?.addEventListener('resize',queue);
+ document.addEventListener('fullscreenchange',queue);
+ 
+ $('bcol').addEventListener('change',queue);
+ new MutationObserver(queue).observe(root,{attributes:true,attributeFilter:['data-rm-virtual-landscape','data-pic']});
+ update();
+})();
+</script>
 </body>
 </html>
